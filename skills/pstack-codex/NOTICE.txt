@@ -1,0 +1,4 @@
+pstack-codex 1.0.1, an independent Codex/Windows adaptation of pstack 0.15.51, MIT, copyright (c) 2026 Lauren Tan.
+Source https://github.com/cursor/plugins/tree/af458a9b16b38f5777f6961c27cd628910380dfa/pstack
+Commander 14.0.0 under skills/pstack-codex/poteto-mode/scripts/watch-pr/commander, see its LICENSE.
+This is not an official Cursor, xAI or OpenAI release.

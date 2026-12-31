@@ -1,0 +1,6 @@
+### Bug fix
+1. Reproduce on the actual surface with the same inputs, configuration and version; preserve original output. If not reproducible, narrow conditions, instrument an isolated copy or report the missing prerequisite. A mismatch on a different surface is not confirmation.
+2. Trace the subsystem. When Git history exists consult **why** and bisect in a copy if useful. Without history do not infer an introducing revision. Split hypotheses with the most discriminating check and confirm the surviving mechanism with runtime evidence. After two failures relying on the same premise test the premise directly. Remove rejected speculative fixes.
+3. Use **tdd** for a cheap local regression: assert observable behavior, demonstrate it fails for the right reason before editing implementation. For expensive integration paths freeze a replay instead. Use **architect** across boundaries; assign one scoped implementation owner.
+4. Make the smallest root-cause fix consistent with contracts. Verify the original trigger on the identical surface, neighboring and negative cases, and relevant existing tests. If the intended host cannot run, label partial, never mark complete.
+5. Show failing then passing command/output, source cause, changed files, impact and gaps. Keep repro and fix separately reviewable. Only for requested delivery read opening-a-pr.md.

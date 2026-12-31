@@ -1,0 +1,2 @@
+### Autopilot-stack
+Use autopilot-full.md through verification only. Construct the dependency DAG: base independent work on trunk, stack only where a real dependency exists. Never merge in this mode. Keep separate reviewable units and a branch/base/head table; only create remote PRs when requested. Require valid lower-layer evidence, verify each diff relative to its intended base, rerun dependent checks when a lower layer changes. Deliver base-first order, actual checks, gaps and review gates.

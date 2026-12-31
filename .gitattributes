@@ -1,0 +1,5 @@
+# Preserve bytes: routes.json and the packaged files are hash-checked.
+* -text
+*.cmd -text
+*.md diff
+*.py diff=python

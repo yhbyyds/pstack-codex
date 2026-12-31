@@ -1,0 +1,3 @@
+interface:
+  display_name: "pstack · 项目记忆与验收"
+  short_description: "按项目召回已验证经验，按改动范围选择回归测试并核实验收证据"

@@ -1,0 +1,5 @@
+### Bounded autonomous run
+1. Define done as an executable predicate with regression gates. Agree scope, effective deadline, iteration limit and intervention conditions. Read the profile; use the tighter user or profile limits. Track start time. No indefinite loop or implied background session.
+2. Reuse the most specific playbook for each unit. Use **show-me-your-work** before iterating. Each pass observes current state, tests one hypothesis, makes one reversible change, reruns the predicate, records before/after, accepts or discards only that change, then checkpoints.
+3. After two failures with a common premise test the premise, pivot hypotheses and check the measurement. Re-read the goal each pass. Never expand scope from discovered tasks.
+4. Stop immediately on user hold, budget, unsafe ambiguity, unmet dependency, no testable next hypothesis, or proven success. Use pause-safely.md on partial completion. For scheduled follow-ups require an explicit request, supported automation and a stop rule. Never promise work after this session without a confirmed job.

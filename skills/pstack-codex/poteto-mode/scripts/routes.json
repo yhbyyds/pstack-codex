@@ -1,0 +1,231 @@
+{
+  "routes": [
+    {
+      "name": "pause-safely",
+      "title": "安全暂停、保留断点",
+      "pattern": "暂停任务|先停一下|保存进度|安全暂停|pause safely|pause this|checkpoint and stop"
+    },
+    {
+      "name": "session-pickup",
+      "title": "恢复指定的上次任务",
+      "pattern": "继续上次|恢复现场|接手上次|恢复任务|resume (?:the |this |last )?(?:session|task|work)|pick up where"
+    },
+    {
+      "name": "multi-phase-plan",
+      "title": "只输出分阶段计划",
+      "pattern": "只.*计划|只.*规划|先.*方案.*不.*实现|分阶段计划|plan only|multi.phase plan|do not implement"
+    },
+    {
+      "name": "eval",
+      "title": "受控盲评提示或技能",
+      "pattern": "盲测|盲评|评估.{0,12}(?:skill|技能|提示词)|(?:skill|prompt).{0,8}eval|ablation"
+    },
+    {
+      "name": "authoring-a-skill",
+      "title": "编写或更新 Skill",
+      "pattern": "(?:创建|制作|编写|写|修改|移植|生成|更新|优化).{0,18}(?:技能|skill)|(?:write|create|author|update|port|edit).{0,24}\\bskill\\b"
+    },
+    {
+      "name": "worktree-cleanup",
+      "title": "审计工作树，确认后清理",
+      "pattern": "(?:清理|审计).{0,15}(?:工作树|worktree)|(?:worktree|工作树).{0,12}(?:清理|cleanup|审计)|prune worktrees|clean up worktrees"
+    },
+    {
+      "name": "autopilot-stack",
+      "title": "多项工作到待审，不合并",
+      "pattern": "(?:批量|多个|堆叠|多项).{0,32}(?:待审|不合并)|autopilot.stack|stacked prs"
+    },
+    {
+      "name": "autopilot-full",
+      "title": "受控多项交付与独立验证",
+      "pattern": "批量.{0,12}(?:开发|合并|交付)|autopilot.full|independent prs"
+    },
+    {
+      "name": "opening-a-pr",
+      "title": "准备变更说明，授权后建 PR",
+      "pattern": "(?:创建|开个|开一个|发起|开|提交).{0,5}(?:PR|pull request)|(?:open|create|draft) (?:an? )?(?:pr\\b|pull request)"
+    },
+    {
+      "name": "shipping",
+      "title": "按已核验的依赖顺序交付",
+      "pattern": "(?:合并|落地).{0,8}(?:pr|分支栈)|\\b(?:ship|land|merge) (?:this |the )?(?:stack|pr|branch)"
+    },
+    {
+      "name": "babysit",
+      "title": "检查 CI、评审线程及合并前置条件",
+      "pattern": "(?:查看|检查|盯|跟进|看下).{0,8}(?:pr|ci)|(?:pr|ci).{0,12}(?:状态|进展|绿了|失败)|babysit|pr status|check (?:the )?(?:pr|ci)"
+    },
+    {
+      "name": "autonomous-run",
+      "title": "有上限的无人值守迭代",
+      "pattern": "无人值守|自动跑到|自主执行|跑一夜|overnight|autonomous run|run until"
+    },
+    {
+      "name": "trace-forensics",
+      "title": "分析已有性能采样或转储",
+      "pattern": "\\.cpuprofile|\\.heapsnapshot|\\.etl\\b|\\.nettrace|已采集|分析.{0,10}(?:trace|堆快照|转储)|analy[sz]e.{0,12}(?:trace|heap|profile)|spindump"
+    },
+    {
+      "name": "runtime-forensics",
+      "title": "诊断正在运行的进程",
+      "pattern": "内存泄漏|内存泄露|空闲.{0,10}cpu|运行时诊断|memory leak|idle cpu|live process"
+    },
+    {
+      "name": "visual-parity",
+      "title": "视觉回归与像素对照",
+      "pattern": "像素|视觉一致|视觉回归|对照.{0,6}(?:截图|基准图)|pixel.perfect|visual (?:parity|regression)|image diff"
+    },
+    {
+      "name": "investigation",
+      "title": "只读解释、决策与调研",
+      "pattern": "只读|只分析|仅分析|不要改|不改代码|不修改|解释|怎么实现的|为什么|how does|why (?:did|is|does)|investigat|read.only|explain\\b"
+    },
+    {
+      "name": "hillclimb",
+      "title": "单指标持续优化到目标",
+      "pattern": "持续优化|逐轮优化|反复优化|(?:降到|压到|降低|提升).{0,8}\\d+|hill.?climb|iterative optimization|optimi[sz]e until"
+    },
+    {
+      "name": "perf-issue",
+      "title": "定位并改善性能问题",
+      "pattern": "性能|卡顿|很慢|耗时|掉帧|帧率|加速|拖动.{0,4}卡|\\bperf(?:ormance)?\\b|latency|slow|speed up"
+    },
+    {
+      "name": "prototype",
+      "title": "用一次性原型比较选择",
+      "pattern": "原型|概念验证|prototype|proof of concept"
+    },
+    {
+      "name": "bug-fix",
+      "title": "复现、定位、最小修复和复验",
+      "pattern": "修复|报错|异常|崩溃|闪退|错位|失效|bug\\b|regression|crash|\\bfix\\b"
+    },
+    {
+      "name": "refactoring",
+      "title": "锁定原行为后重构",
+      "pattern": "重构|迁移|保持行为|refactor|migrat|preserve behavior"
+    },
+    {
+      "name": "feature",
+      "title": "实现新增或变更的行为",
+      "pattern": "开发|新建|实现|增加|新增|添加|做一个|支持|创建|\\b(?:build|implement|feature|add|create)\\b"
+    }
+  ],
+  "domains": [
+    {
+      "name": "scientific-writing",
+      "title": "科学写作与论证",
+      "pattern": "论文|科研写作|scientific writing"
+    },
+    {
+      "name": "citation-verifier",
+      "title": "文献核查与引用",
+      "pattern": "引文|引用核查|参考文献|citation"
+    },
+    {
+      "name": "scientific-svg-figures",
+      "title": "可编辑科学矢量图",
+      "pattern": "科学.{0,8}svg|科研.{0,8}svg"
+    },
+    {
+      "name": "remotion-best-practices",
+      "title": "Remotion 组件与时序",
+      "pattern": "remotion"
+    },
+    {
+      "name": "remotion-captions",
+      "title": "字幕同步",
+      "pattern": "字幕|captions"
+    },
+    {
+      "name": "remotion-render",
+      "title": "视频渲染验收",
+      "pattern": "remotion|视频渲染"
+    },
+    {
+      "name": "skill-creator",
+      "title": "技能创作、验证与迭代",
+      "pattern": "技能|skill\\b"
+    },
+    {
+      "name": "documents",
+      "title": "Word 文档制作",
+      "pattern": "\\.docx|word 文档"
+    },
+    {
+      "name": "spreadsheets",
+      "title": "电子表格",
+      "pattern": "\\.xlsx|excel"
+    },
+    {
+      "name": "presentations",
+      "title": "演示文稿",
+      "pattern": "\\.pptx|幻灯片"
+    },
+    {
+      "name": "pdf",
+      "title": "阅读与核验 PDF",
+      "pattern": "\\bpdf\\b"
+    },
+    {
+      "name": "remotion-create",
+      "title": "新建 Remotion 工程",
+      "pattern": "(?:创建|新建).{0,10}remotion"
+    },
+    {
+      "name": "remotion-studio",
+      "title": "打开预览，仅使用指定浏览器",
+      "pattern": "remotion studio"
+    },
+    {
+      "name": "remotion-markup",
+      "title": "Remotion 标记语言",
+      "pattern": "remotion markup"
+    },
+    {
+      "name": "openai-docs",
+      "title": "OpenAI 产品文档",
+      "pattern": "(?:openai|codex).{0,12}(?:文档|配置问题|排错)"
+    },
+    {
+      "name": "skill-installer",
+      "title": "用户要求安装已有技能",
+      "pattern": "安装.{0,14}(?:技能|skill)"
+    },
+    {
+      "name": "computer-use",
+      "title": "Windows 原生应用操作",
+      "pattern": "操作桌面|windows 原生应用"
+    },
+    {
+      "name": "imagegen",
+      "title": "按需求生成图片",
+      "pattern": "生成图片|图像生成"
+    },
+    {
+      "name": "visualize",
+      "title": "交互解释",
+      "pattern": "交互可视化"
+    },
+    {
+      "name": "video-editing",
+      "title": "CapCut 剪辑",
+      "pattern": "capcut.{0,12}(?:剪辑|编辑)"
+    },
+    {
+      "name": "search-templates",
+      "title": "CapCut 模板查找",
+      "pattern": "capcut.{0,12}模板"
+    },
+    {
+      "name": "excel-live-control",
+      "title": "操作已打开的电子表格",
+      "pattern": "(?:当前|打开的).{0,8}excel"
+    },
+    {
+      "name": "template-creator",
+      "title": "模板制作",
+      "pattern": "(?:制作|创建).{0,10}模板"
+    }
+  ]
+}

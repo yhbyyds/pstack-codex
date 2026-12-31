@@ -1,0 +1,3 @@
+### Runtime forensics
+No production edits. Identify the live symptom, exact process and reproduction window. Capture a real profile (CPU for idle spin, paired heap snapshots for leaks, UI timing trace for jitter) with an approved host profiler. Avoid secrets and unrelated applications. Missing surface → state the blocker.
+Reduce to the hot stack, scheduling loop, retainer path to GC root or blocking wait. Map to file:line and symbol. Confirm with a controlled comparison or temporary local instrumentation in an isolated copy. Revert the instrumentation. Read trace-forensics.md for captured inputs. Report signal, source, artifacts, controls, confidence and unresolved alternatives. No fix unless requested.

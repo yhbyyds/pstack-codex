@@ -1,0 +1,6 @@
+interface:
+  display_name: "pstack · reframe"
+  short_description: "Codex 工程流程 · reframe · 用证据验收实际结果"
+
+policy:
+  allow_implicit_invocation: false
