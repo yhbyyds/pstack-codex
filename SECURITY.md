@@ -10,6 +10,10 @@ Review the exact release, installer and three commands. The ZIP is not code-sign
 - Indexes, guard data and notes live under CODEX_HOME/pstack-codex. Installation backups under CODEX_HOME/backups may contain personal rules or command strings. Uninstall keeps these data and user-controlled hook trust. Never distribute the installed home as a release.
 - The verification runner is not a sandbox. Only run tests from a reviewed, trusted checkout. External actions, third-party plugins, project tools and account usage remain subject to your own permissions and costs.
 
+## Optional integration
+
+With a compatible Evolution installation, PStack runs the registered Evolution runtime inside its existing commands. Review both packages and their checksums. The bridge validates modules against the local receipt on each call. A matching receipt checks integrity against installation data, not publisher identity. Verified records and project fingerprints live under CODEX_HOME/pstack-evolution. The configured model may receive recalled notes. Disabling the optional skill alone does not disable the hooks.
+
 ## Reporting a vulnerability
 
 Use GitHub private vulnerability reporting if the repository has it enabled. Otherwise ask the maintainer for a private contact method without disclosing exploit details. Provide the release tag, Windows and Codex versions, a minimal synthetic reproduction and the observed result. Do not post tokens, prompts, chat logs, user directories, databases, or full configuration files.

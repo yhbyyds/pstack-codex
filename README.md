@@ -20,9 +20,15 @@ Codex can check the current project rules, look up a relevant project note, repr
 | Carry lessons forward | [Project memory](skills/pstack-project/references/memory.md) with scoped, plain-text notes, not a transcript archive |
 | Check results | [Verification](skills/pstack-project/references/verification.md) plans and selected Python unittest or Node tests |
 
+## Automatic integration
+
+Install [pstack-evolution 0.2.0-beta.1](https://github.com/yhbyyds/pstack-evolution/releases/tag/v0.2.0-beta.1) in either order for verified lessons, cross-project proposals and feedback. Both tools use the same memory commands and the three PStack hooks. The skills hook adds matching notes and the Stop hook can capture verified test boundaries. Review both packages before trusting the commands.
+
+Close Codex and use Upgrade.cmd from the new kit for an existing installation. Upgrade both products to activate integration. After changes, check /hooks and restart Codex. Undo changes in reverse order with each kit's Rollback.cmd. Removing Evolution restores basic project notes. Removing PStack restores Evolution's two hooks.
+
 ## Install
 
-1. On Windows 10/11 x64 with Codex installed, download the **Windows x64 ZIP** and matching **.sha256** from **Releases**. GitHub’s automatic source archive is not the installer.
+1. On Windows 10/11 x64 with Codex installed, download the **Windows x64 ZIP** and matching **.sha256** from [Releases](https://github.com/yhbyyds/pstack-codex/releases/tag/v1.1.0). GitHub’s automatic source archive is not the installer.
 2. Verify the checksum, close Codex, and extract to a short local path outside your project and Codex home.
 3. Double-click **Install.cmd**. Reopen the Codex CLI and use **/hooks** to review the three commands yourself. Start a fresh conversation after approval.
 

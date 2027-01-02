@@ -7,7 +7,7 @@ The offline kit targets Windows 10/11 x64 and a Codex version with local command
 1. Get the release ZIP and matching SHA-256 file from a trusted source. In the download directory, use PowerShell:
 
 ~~~powershell
-$file = 'pstack-codex-1.0.1-windows-x64'
+$file = 'pstack-codex-1.1.0-windows-x64'
 $expected = (Get-Content -LiteralPath "$file.sha256" -Raw).Split(' ')[0]
 if ((Get-FileHash -LiteralPath "$file.zip" -Algorithm SHA256).Hash -ne $expected) { throw 'Wrong checksum' }
 ~~~
@@ -19,7 +19,7 @@ if ((Get-FileHash -LiteralPath "$file.zip" -Algorithm SHA256).Hash -ne $expected
 
 ## If installation stops
 
-An existing component, conflicting rule, nonempty AGENTS.override.md, invalid configuration, blocked hooks or an unsupported path can prevent installation. Do not delete your Codex home. Resolve the reported conflict first. For older packaged versions, use the exact kit that installed them to uninstall before changing versions.
+An existing component, conflicting rule, nonempty AGENTS.override.md, invalid configuration, blocked hooks or an unsupported path can prevent installation. Do not delete your Codex home. Resolve the reported conflict first. For managed versions 1.0.1 or 1.0.2, use Upgrade.cmd in the new kit. For a rollback or interrupted transaction, use Rollback.cmd. Undo changes across both products in reverse order.
 
 ## Uninstall
 

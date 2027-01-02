@@ -331,9 +331,35 @@ def main():
         event=json.loads(sys.stdin.buffer.read(2**21))
         if event.get("hook_event_name")!=EVENT:
             return {}
-        return execute("hook",Path(event["cwd"]),event.get("prompt",""),event.get("session_id",""))
+        cwd = Path(event["cwd"])
+        query = event.get("prompt", "")
     except Exception:
         return {}
+    try:
+        result = execute("hook", cwd, query, event.get("session_id", ""))
+    except Exception:
+        # An unavailable skill index must not suppress project recall.
+        result = {}
+    if (not isinstance(query, str) or not 2 <= len(query) <= 320 or opt_out(query)
+            or HERE != BASE / "pstack-codex"
+            or not os.path.lexists(BASE / "pstack-evolution/install.json")):
+        return result
+    try:
+        import runpy
+        bridge = BASE / "skills/pstack-project/scripts/evolution.py"
+        if not local(bridge) or safe(bridge).st_nlink != 1:
+            return result
+        with runpy.run_path(str(bridge))["engine"](EVENT) as peer:
+            if peer is not None:
+                extra = peer.dispatch(event).get("hookSpecificOutput")
+                if extra:
+                    output = result.setdefault("hookSpecificOutput", {"hookEventName": EVENT})
+                    output["additionalContext"] = (
+                        output.get("additionalContext", "") + "\n" + extra["additionalContext"]
+                    ).strip()
+    except (Exception, SystemExit):
+        pass
+    return result
 
 if __name__=="__main__":
     print(json.dumps(main(),ensure_ascii=False))

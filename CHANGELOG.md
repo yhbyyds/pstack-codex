@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0
+
+- Integrate with pstack-evolution using three hooks and shared project lookup, verification and feedback.
+- Support non-Git project discovery and explicit bindings. Keep the basic store available without Evolution.
+- Add offline upgrades from 1.0.1 and 1.0.2 and local rollback with checks for external edits.
+
+
 ## 1.0.1 — First public release candidate
 
 - Packages the Windows adaptation as source plus a separately built offline installer. Includes 62 skill entries, 22 playbooks, two agent roles and three command hooks.

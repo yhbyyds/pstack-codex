@@ -6,7 +6,9 @@ hooks/skills_watch.py
 installer/Check.cmd
 installer/Install.cmd
 installer/README.md
+installer/Rollback.cmd
 installer/Uninstall.cmd
+installer/Upgrade.cmd
 installer/VENDOR.txt
 installer/rules.md
 installer/setup.py
@@ -252,5 +254,6 @@ skills/pstack-project/SKILL.md
 skills/pstack-project/agents/openai.yaml
 skills/pstack-project/references/memory.md
 skills/pstack-project/references/verification.md
+skills/pstack-project/scripts/evolution.py
 skills/pstack-project/scripts/memory.py
 skills/pstack-project/scripts/verify.py

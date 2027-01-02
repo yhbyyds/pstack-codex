@@ -22,9 +22,15 @@ Codex 可以先检查当前项目规则与已有经验，复现错误，再修�
 | [项目经验](skills/pstack-project/references/memory.md) | 在允许时保存简短的项目经验，跨对话按需召回 |
 | [项目验收](skills/pstack-project/references/verification.md) | 制定检查计划，运行指定的可信 Python 或 Node 测试 |
 
+## 自动集成
+
+搭配 [pstack-evolution 0.2.0-beta.1](https://github.com/yhbyyds/pstack-evolution/releases/tag/v0.2.0-beta.1)，先装任意一个均可。两边通过同一入口查询项目笔记、保存已验证经验、提出跨项目共享候选和反馈。集成后共用 PStack 的三条钩子。技能检查附带经验检索，Stop 在部分 Python 和 .NET 测试修复后可自动提炼。两套代码都需要核对。
+
+已装旧版请退出 Codex，分别运行新包的 Upgrade.cmd。两个组件都升级后自动集成。操作完成后检查 /hooks 并完全重启 Codex。需要撤销时按操作相反顺序使用对应包的 Rollback.cmd。卸载 Evolution 后恢复基础笔记，卸载 PStack 后恢复 Evolution 的两条钩子。
+
 ## 安装
 
-1. 在 GitHub 的 **Releases** 下载 Windows x64 安装 ZIP 和同名校验文件。不要下载自动生成的 Source code 当作安装包。
+1. 在 GitHub 的 [Releases](https://github.com/yhbyyds/pstack-codex/releases/tag/v1.1.0) 下载 Windows x64 安装 ZIP 和同名校验文件。不要下载自动生成的 Source code 当作安装包。
 2. 校验文件，退出 Codex，将压缩包完整解压到本地短路径。
 3. 双击 **Install.cmd**。重开 Codex CLI，用 **/hooks** 核对并信任三条本地命令，再新开对话。
 

@@ -19,7 +19,14 @@ def certainly_idle(raw):
     if sys.platform!='win32' or '\\' not in __file__:
         return False
     import nt
-    with nt.scandir(__file__.rsplit('\\',1)[0]) as entries:
+    base = __file__.rsplit('\\', 1)[0]
+    try:
+        nt.lstat(base + r'\..\pstack-evolution\install.json')
+        # Structured test evidence can be decisive even with a terse reply.
+        return False
+    except FileNotFoundError:
+        pass
+    with nt.scandir(base) as entries:
         return not any(f.name.lower().startswith('.watch-') and f.name.lower().endswith('.bench') for f in entries)
 
 if __name__=='__main__':
@@ -54,7 +61,7 @@ def in_place(cmd,cwd):
     here=unquote(cwd).removeprefix('file:///').replace('\\','/').lower().rstrip('/')
     if re.search(r'(?:^|[;\n ])(?:set-location|push-location|cd|chdir)\s',cmd):
         return False
-    for value in re.findall(r'''--root(?:=|\s+)("[^"]+"|'[^']+'|[^\s;]+)''',cmd):
+    for value in re.findall(r'''--(?:root|at)(?:=|\s+)("[^"]+"|'[^']+'|[^\s;]+)''',cmd):
         v=value.strip('"\'').replace('\\','/').rstrip('/')
         if v in ('.','$pwd','$pwd.path',here):
             continue
@@ -239,12 +246,48 @@ def measure(d,action):
         f.seek(0,2)
         f.write(('%s %.3f\n'%(action,(time.perf_counter()-START)*1000)).encode('ascii'))
 
+def capture(d):
+    if (d.get("hook_event_name") != "Stop" or d.get("stop_hook_active") is not False
+            or not d.get("transcript_path") or d.get("permission_mode") == "plan"):
+        return None
+    from pathlib import Path
+    home = Path(BASE).parent
+    if not os.path.lexists(home / "pstack-evolution/install.json"):
+        return None
+    import runpy
+    bridge = home / "skills/pstack-project/scripts/evolution.py"
+    for folder in reversed(bridge.parents):
+        regular(folder, directory=True)
+    regular(bridge)
+    with runpy.run_path(str(bridge))["engine"]("Stop") as peer:
+        if peer is None:
+            return None
+        cwd = Path(d["cwd"])
+        if not cwd.is_absolute() or str(cwd).startswith("\\"):
+            return None
+        result = peer.stop(d, cwd)
+    if not result:
+        return None
+    if result.get("state") in ("duplicate", "conflict", "retired", "skipped"):
+        return result["state"]
+    if result.get("merged"):
+        return "merged"
+    if result.get("state") == "active" and result.get("ref") and result.get("changed") is True:
+        return "stored"
+    return "unchanged"
+
+
 def main():
     d={}
     action='unknown'
     try:
         d=json.loads(RAW if __name__=='__main__' else sys.stdin.buffer.read(LIMIT))
-        action=check(d)
+        try:
+            action = capture(d)
+        except (Exception, SystemExit):
+            action = None
+        if action is None:
+            action = check(d)
     except Exception as e:
         action="unavailable-"+type(e).__name__
     try:

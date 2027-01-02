@@ -1,6 +1,6 @@
 """pstack-codex Windows offline installer. Per user; no service, PATH edit or trust transfer."""
 from pathlib import Path,PurePosixPath
-import sys,os,hashlib,json,tomllib,uuid,datetime,subprocess,re,stat,shutil,tempfile
+import sys,os,hashlib,json,tomllib,uuid,datetime,re,stat,tempfile
 PKG=Path(__file__).resolve().parent
 REL='pstack-win-1'
 START='<!-- pstack-windows:managed:1 -->'
@@ -33,12 +33,12 @@ def verify_source():
  raw=(PKG/'manifest.json').read_bytes();m=parse(raw)
  need(m.get('id')==REL,'清单版本不匹配。')
  files=m['files']
- need(set(files)=={p.relative_to(PKG).as_posix() for p in (PKG/'payload').rglob('*') if p.is_file()}|{'rules.md','setup.py','Install.cmd','Check.cmd','Uninstall.cmd','VENDOR.txt','README.md'},'解压不完整或包含意外文件。')
+ need(set(files)=={p.relative_to(PKG).as_posix() for p in (PKG/'payload').rglob('*') if p.is_file()}|{'rules.md','setup.py','Install.cmd','Check.cmd','Uninstall.cmd','Upgrade.cmd','Rollback.cmd','VENDOR.txt','README.md'},'解压不完整或包含意外文件。')
  for k,v in files.items():
   need('..' not in PurePosixPath(k).parts and ':' not in k and '\\' not in k and not k.startswith('/'),'清单路径不安全。')
   p=PKG/k
   need(not p.is_symlink() and digest(p.read_bytes())==v,'文件校验失败：'+k)
- return files,digest(raw)
+ return files,digest(raw),m["version"]
 def home():
  raw=os.environ.get('CODEX_HOME') or str(Path.home()/'.codex')
  p=Path(raw)
@@ -75,7 +75,7 @@ def config_preflight(h):
   if not isinstance(part,dict):continue
   if part.get('features',{}).get('hooks') is False:fail('现有配置显式关闭 hooks，未擅自打开。')
   if {'pstack_worker','pstack_comment_reviewer'} & set(part.get('agents',{})):fail('已有同名代理配置，已停止。')
-  if any(name in str(part.get('hooks',{})).lower() for _,name,_ in HOOKS):fail('已有 pstack 内联钩子，已停止。')
+  if any(name in str({k:v for k,v in part.get('hooks',{}).items() if k!='state'}).lower() for _,name,_ in HOOKS):fail('已有 pstack 内联钩子，已停止。')
  if read(h/'AGENTS.override.md'):fail('全局 AGENTS.override.md 可能遮盖分流规则，已停止。')
 def merge_rules(raw,block,adding):
  data=raw or b''
@@ -120,95 +120,337 @@ def replace(p,b):
   with os.fdopen(fd,'wb') as f:f.write(b);f.flush();os.fsync(f.fileno())
   os.replace(n,p)
  finally:Path(n).unlink(missing_ok=True)
-def transact(h,plan,backup):
- # Only files explicitly listed here are changed. Uninstall moves owned files into its private backup.
- made=[];done=[]
- def mkdir(d):
-  safe(d)
-  for part in [*reversed(d.parents),d]:
-   if not part.exists():part.mkdir();made.append(part)
- try:
-  mkdir(backup)
-  for p,(before,after) in plan.items():
-   safe(p);need(same(p,before),'文件并发变更，停止：'+str(p))
-   if before is not None and after is not None:
-    saved=backup/p.relative_to(h);mkdir(saved.parent)
-    shutil.copy2(p,saved);need(same(saved,before),'备份校验失败。')
-  for p,(before,after) in plan.items():
-   mkdir(p.parent);safe(p);need(same(p,before),'文件并发变更：'+str(p))
-   if after is None:
-    dst=backup/p.relative_to(h);mkdir(dst.parent)
-    os.rename(p,dst)
-   else:replace(p,after)
-   done.append(p)
-   need(same(p,after),'写入校验失败：'+str(p))
- except BaseException:
-  incomplete=[]
-  for p in reversed(done):
-   before,after=plan[p]
-   try:
-    if not same(p,after):raise RuntimeError()
-    if after is None:os.rename(backup/p.relative_to(h),p)
-    else:replace(p,before)
-   except Exception:incomplete.append(p)
-  for d in reversed(made):
-   try:d.rmdir()
-   except OSError:pass
-  if incomplete:fail('回滚不完整；请保留备份并检查：'+str(backup))
-  raise
+
+RECEIPT = "pstack-codex/.pstack-win-v1.json"
+PENDING = "pstack-codex/setup-pending.json"
+LAST = "pstack-codex/setup-state.json"
+PEER = "pstack-evolution/install.json"
+BRIDGE = "skills/pstack-project/scripts/evolution.py"
+# Original 1.0.1 and 1.0.2 receipts recorded only the manifest digest.
+# Pin the complete pre-render payload hash so upgraded skills cannot hide local edits.
+LEGACY = {
+    "0d17c4dc1f060a024cd6264754010f97fd3fe0f3a480d6f7835d7b6301932cda":
+    "c23020e108bdc6b5b62d7f55b91cfeb43b15cd1717f9cbc312a836ca6359e0e5",
+    "8f1c58f21739bf0a8eaf72cb20392e0105b6ff9c660adbd8513f0719176bba54":
+    "8eb5644fd967d44d723d7cb8d1707707c3f784bbfb8d78627a14cac56a55fe70",
+}
+LEGACY_RULES = "a148e56b451d110a8dab9e1eef8867ce7a89d7b96700b00bb0444229944a551e"
+
+
+def fingerprint(data):
+    return digest(data) if data is not None else None
+
+
+def relative(home, path):
+    return path.relative_to(home).as_posix()
+
+
+def backup_folder(home, key):
+    need(re.fullmatch(r"pstack-win-1-\d{8}-\d{6}-[0-9a-f]{10}", key), "Invalid backup key")
+    return safe(home / "backups" / key)
+
+
+def peer_enabled(home):
+    raw = read(home / PEER)
+    if raw is None:
+        return False
+    rec = parse(raw)
+    if "integration" not in rec:
+        return False
+    need(type(rec["integration"]) is int and rec["integration"] == 1 and len(raw) <= 2_000_000,
+         "Incompatible pstack-evolution")
+    files = rec["files"]
+    need({"pstack-evolution/runtime/hook.py", "pstack-evolution/runtime/memory.py",
+          "pstack-evolution/rt/python.exe", "skills/pstack-evolution/SKILL.md"} <= files.keys(),
+         "Incomplete pstack-evolution receipt")
+    for name, expected in files.items():
+        need(name == "skills/pstack-evolution/SKILL.md"
+             or re.fullmatch(r"pstack-evolution/(rt|runtime)/[a-zA-Z0-9_.-]+", name),
+             "Invalid pstack-evolution path")
+        data = read(home / name)
+        need(data is not None and digest(data) == expected, "Changed peer file: " + name)
+    return True
+
+
+def peer_groups(home, raw, action):
+    obj = parse(raw) if raw is not None else {}
+    root = home / "pstack-evolution"
+    cmd = "& " + quote(root / "rt/python.exe") + " -I -S -B -X utf8 " + quote(root / "runtime/hook.py")
+    group = {"hooks": [{"type": "command", "command": cmd, "timeout": 8}]}
+    groups = obj.setdefault("hooks", {})
+    for event in ("UserPromptSubmit", "Stop"):
+        items = groups.setdefault(event, [])
+        if action == "remove":
+            need(items.count(group) == 1, "Changed or missing evolution hook")
+            items.remove(group)
+        need(not any("pstack-evolution/runtime/hook.py" in str(item.get("command", "")).lower().replace("\\", "/")
+                     for row in items for item in row["hooks"]), "Unexpected evolution hook")
+        if action == "restore":
+            items.append(group)
+        if not items:
+            del groups[event]
+    return encode(obj)
+
+
+def original_hooks(home, raw, reduced):
+    # Prefer the exact pre-install bytes only when no unrelated registrations would change.
+    peer = parse(read(home / PEER))
+    if digest(raw) == peer["registered"]:
+        old = bytes.fromhex(peer["original"]) if peer["original"] is not None else None
+        if equivalent(old, reduced):
+            return old
+    return reduced
+
+
+def equivalent(left, right):
+    def normalized(data):
+        obj = {} if data is None else parse(data)
+        if obj.get("hooks") == {}:
+            del obj["hooks"]
+        return obj
+    return normalized(left) == normalized(right)
+
+
+def verify_legacy(home, old, rec, rules):
+    files = {}
+    root = home / "pstack-codex/rt"
+    py = quote(root / "py/python.exe").encode()
+    node = quote(root / "node/node.exe").encode()
+    for path, data in old.items():
+        name = relative(home, path)
+        if name == BRIDGE:
+            need(data is None, "Occupied bridge path")
+            continue
+        need(data is not None, "Missing legacy file: " + name)
+        if name.endswith(".md"):
+            data = data.replace(py, b"@@PYTHON_PS@@").replace(node, b"@@NODE_PS@@")
+        files[name] = digest(data)
+    need(digest(json.dumps(files, sort_keys=True).encode()) == LEGACY.get(rec["release"]),
+         "Unknown or modified legacy installation")
+    text = rules.decode("utf-8-sig").replace("\r\n", "\n")
+    block = text[text.index(START):text.index(END) + len(END)]
+    need(digest(block.encode()) == LEGACY_RULES, "Legacy rule block edited")
+    return block
+
+
+def original_doc(home, rec, name):
+    if "original" in rec:
+        value = rec["original"][name]
+        return None if value is None else bytes.fromhex(value)
+    expected = rec["docs"][name]["before"]
+    data = read(backup_folder(home, rec["backup"]) / name) if expected else None
+    need(fingerprint(data) == expected, "Original backup changed: " + name)
+    return data
+
+
+def prune_empty(home, paths):
+    folders = {p for path in paths for p in path.parents if p.is_relative_to(home)
+               and len(p.relative_to(home).parts) >= 2}
+    for folder in sorted(folders, key=lambda p: -len(p.parts)):
+        try:
+            safe(folder).rmdir()
+        except OSError:
+            pass
+
+
+def apply(home, plan, completed):
+    for path, (before, after) in plan.items():
+        need(same(safe(path), before), "Concurrent edit: " + str(path))
+        if before == after:
+            continue
+        path.parent.mkdir(parents=True, exist_ok=True)
+        replace(path, after)
+        completed.append(path)
+        need(same(safe(path), after), "Write failed: " + str(path))
+
+
+def transact(h, plan, backup):
+    pending = h / PENDING
+    state = h / LAST
+    previous = read(state)
+    if previous is not None:
+        backup_folder(h, parse(previous)["last"])
+    safe(backup).mkdir(parents=True)
+    entries = {}
+    for path, (before, after) in plan.items():
+        name = relative(h, path)
+        need(same(safe(path), before), "Concurrent edit: " + name)
+        entries[name] = [fingerprint(before), fingerprint(after)]
+        if before != after and before is not None:
+            saved = safe(backup / name)
+            saved.parent.mkdir(parents=True, exist_ok=True)
+            replace(saved, before)
+            need(same(saved, before), "Backup verification failed")
+    journal = encode({"files": entries, "peer": fingerprint(read(h / PEER)),
+                      "previous": None if previous is None else previous.hex()})
+    replace(backup / "index.json", journal)
+    pending.parent.mkdir(parents=True, exist_ok=True)
+    replace(pending, encode({"key": backup.name, "digest": digest(journal)}))
+    completed = []
+    try:
+        apply(h, plan, completed)
+        replace(state, encode({"last": backup.name, "digest": digest(journal)}))
+        pending.unlink()
+    except BaseException:
+        for path in reversed(completed):
+            before, after = plan[path]
+            need(same(safe(path), after), "External edit, preserve backup " + str(backup))
+            replace(path, before)
+        if read(state) != previous:
+            replace(state, previous)
+        pending.unlink()
+        prune_empty(h, completed)
+        raise
+    prune_empty(h, [p for p in completed if plan[p][1] is None])
+
+
+def rollback(home, allowed, pending):
+    reference = parse(pending or read(home / LAST) or b"{}")
+    backup = backup_folder(home, reference.get("key" if pending else "last", ""))
+    raw = read(backup / "index.json")
+    need(fingerprint(raw) == reference["digest"], "Backup index changed")
+    index = parse(raw)
+    need(index["peer"] == fingerprint(read(home / PEER)), "Peer changed. Undo its change first.")
+    plan = {}
+    for name, (before, after) in index["files"].items():
+        path = home / name
+        need(path in allowed and name == relative(home, path), "Unexpected backup file")
+        data = read(path)
+        if pending and fingerprint(data) == before:
+            continue
+        need(fingerprint(data) == after, "File changed since backup: " + name)
+        restored = data if before == after else (read(backup / name) if before else None)
+        need(fingerprint(restored) == before, "Backup changed: " + name)
+        plan[path] = data, restored
+    if pending:
+        apply(home, plan, [])
+        previous = index["previous"]
+        if previous is not None or (home / LAST).exists():
+            replace(home / LAST, bytes.fromhex(previous) if previous is not None else None)
+        (home / PENDING).unlink()
+        prune_empty(home, [p for p in plan if plan[p][1] is None])
+    else:
+        transact(home, plan, backup_folder(home, stamp()))
+    print("Recovered interrupted setup" if pending else "Rollback complete")
+
+
+def manage(h, action):
+    files, release, version = verify_source()
+    payload, spec, block = render(h, files)
+    receipt = h / RECEIPT
+    rules = h / "AGENTS.md"
+    hooks = h / "hooks.json"
+    pending = read(h / PENDING)
+    peer = peer_enabled(h)
+    if action == "rollback":
+        rollback(h, set(payload) | {receipt, rules, hooks}, pending)
+        return
+    need(pending is None, "Interrupted setup. Run Rollback.cmd")
+    if action != "uninstall":
+        config_preflight(h)
+    existing = read(receipt)
+    old_rules = read(rules)
+    old_hooks = read(hooks)
+    old = {path: read(path) for path in payload}
+    if existing is None:
+        need(action == "install", "No managed installation")
+        for folder in ("skills/pstack-codex", "skills/pstack-project", "pstack-codex/rt"):
+            need(not safe(h / folder).exists(), "Occupied folder: " + folder)
+        need(all(v is None for v in old.values()), "Existing component")
+        original_rules = old_rules
+        original = old_hooks
+        if peer:
+            original = original_hooks(h, old_hooks, peer_groups(h, old_hooks, "remove"))
+        new_rules = merge_rules(old_rules, block, True)
+        new_hooks = merge_hooks(original, spec, True)
+    else:
+        rec = parse(existing)
+        legacy = rec["release"] in LEGACY
+        if legacy:
+            need(action == "upgrade", "Run Upgrade.cmd first")
+            previous_block = verify_legacy(h, old, rec, old_rules)
+        else:
+            need(rec.get("integration") == 1, "Unknown installation")
+            previous_block = rec["rules"]
+            expected = {relative(h, p): fingerprint(v) for p, v in old.items()}
+            need(rec["files"] == expected, "Changed or missing installed component")
+        reduced_rules = merge_rules(old_rules, previous_block, False)
+        reduced_hooks = merge_hooks(old_hooks, spec, False)
+        if peer and not legacy:
+            peer_groups(h, old_hooks, "check")
+        original_rules = original_doc(h, rec, rules.name)
+        original = original_doc(h, rec, hooks.name)
+        if action == "uninstall":
+            if digest(old_rules) == rec["registered"]:
+                reduced_rules = original_rules
+            if peer:
+                reduced_hooks = peer_groups(h, reduced_hooks, "restore")
+            if equivalent(original, reduced_hooks):
+                reduced_hooks = original
+            plan = {hooks: (old_hooks, reduced_hooks), rules: (old_rules, reduced_rules)}
+            plan.update({path: (data, None) for path, data in old.items()})
+            plan[receipt] = existing, None
+            transact(h, plan, backup_folder(h, stamp()))
+            print("Uninstalled. Kept local data and backups.")
+            return
+        if rec["release"] == release:
+            print("Verified", version, "integrated" if peer else "standalone")
+            return
+        need(action == "upgrade", "Use Upgrade.cmd")
+        if not legacy:
+            need(tuple(map(int, version.split("."))) > tuple(map(int, rec["version"].split("."))),
+                 "Use a newer upgrade package")
+        new_hooks = peer_groups(h, old_hooks, "remove") if peer and legacy else old_hooks
+        nl = b"\r\n" if b"\r\n" in old_rules else b"\n"
+        new_rules = old_rules.replace(previous_block.encode().replace(b"\n", nl),
+                                      block.encode().replace(b"\n", nl), 1)
+        merge_rules(new_rules, block, False)
+        if legacy and digest(old_rules) != rec["docs"][rules.name]["after"] or (
+                not legacy and digest(old_rules) != rec["registered"]):
+            original_rules = reduced_rules
+    # A legacy installation may have backed up Evolution's standalone
+    # registrations. Keep the original user bytes for either removal order.
+    peer_data = read(h / PEER)
+    if original and peer_data is not None:
+        peer_meta = parse(peer_data)
+        if "original" in peer_meta:
+            prior = bytes.fromhex(peer_meta["original"]) if peer_meta["original"] is not None else None
+            if equivalent(original, peer_groups(h, prior, "restore")):
+                original = prior
+    rec = dict(integration=1, version=version, release=release, rules=block,
+               files={relative(h, p): digest(v) for p, v in payload.items()},
+               original={rules.name: original_rules.hex() if original_rules is not None else None,
+                         hooks.name: original.hex() if original is not None else None},
+               registered=digest(new_rules))
+    plan = {path: (old[path], data) for path, data in payload.items()}
+    plan[rules] = old_rules, new_rules
+    plan[hooks] = old_hooks, new_hooks
+    record = encode(rec)
+    need(len(record) <= 2_000_000, "Combined installation receipt too large")
+    plan[receipt] = existing, record
+    transact(h, plan, backup_folder(h, stamp()))
+    print("Installed", version, "integrated" if peer else "standalone")
+
+
 def main(action):
- need(os.name=='nt' and action in ('install','check','uninstall'),'Usage: Install.cmd / Check.cmd / Uninstall.cmd')
- files,release=verify_source()
- h=home();print('Codex 目录：',h)
- payload,spec,block=render(h,files)
- receipt=h/'pstack-codex'/'.pstack-win-v1.json'
- rules=h/'AGENTS.md';hooks=h/'hooks.json';docs=[rules,hooks]
- old={d:read(d) for d in docs}
- existing=read(receipt)
- if existing is None:
-  need(action=='install','没有找到本安装包的安装记录。')
-  config_preflight(h)
-  for folder in [h/'skills/pstack-codex',h/'skills/pstack-project']:
-   safe(folder);need(not folder.exists(),'已存在同名技能目录，保留原版：'+str(folder))
-  for p in payload:
-   safe(p);need(not p.exists(),'已有同名文件，请勿覆盖现有版本：'+str(p))
-  need(not (h/'pstack-codex/rt').exists(),'运行时目录已存在，请先检查。')
-  new={rules:merge_rules(old[rules],block,True),hooks:merge_hooks(old[hooks],spec,True)}
-  b=stamp();backup=h/'backups'/b
-  rec=dict(release=release,backup=b,docs={d.name:dict(before=digest(old[d]) if old[d] is not None else None,after=digest(new[d])) for d in docs})
-  plan={p:(None,x) for p,x in payload.items()}
-  for d in docs:plan[d]=(old[d],new[d])
-  plan[receipt]=(None,encode(rec))
-  transact(h,plan,backup)
-  print('安装成功：62 个 Skills、2 个角色、3 条命令钩子。原有文件备份：',backup)
- else:
-  rec=parse(existing)
-  need(rec['release']==release and re.fullmatch(r'pstack-win-1-\d{8}-\d{6}-[0-9a-f]{10}',rec['backup']),'安装记录不匹配，拒绝覆盖其他版本。')
-  for p,v in payload.items():
-   safe(p);need(same(p,v),'已安装组件有变动，请先核对：'+str(p))
-  reduced={rules:merge_rules(old[rules],block,False),hooks:merge_hooks(old[hooks],spec,False)}
-  if action=='uninstall':
-   plan={}
-   for doc in docs:
-    meta=rec['docs'][doc.name];out=reduced[doc]
-    if digest(old[doc])==meta['after']:
-     out=read(h/'backups'/rec['backup']/doc.name) if meta['before'] else None
-     need((digest(out) if out is not None else None)==meta['before'],'原文件备份缺失或损坏。')
-    plan[doc]=(old[doc],out)
-   plan.update({p:(v,None) for p,v in payload.items()});plan[receipt]=(existing,None)
-   b=h/'backups'/stamp()
-   transact(h,plan,b)
-   for p in sorted({d for f in payload for d in f.parents if d.is_relative_to(h) and len(d.relative_to(h).parts)>=2},key=lambda x:-len(x.parts)):
-    try:p.rmdir()
-    except OSError:pass
-   print('已卸载。保留本机记忆、索引和备份。移出的组件在：',b)
-   return
-  config_preflight(h)
-  print('检查通过：文件与安装包一致，规则与三条命令已注册，未重复写入。')
- print('请重新打开 Codex。在 Codex CLI 的 /hooks 中核对并信任这三条钩子，再开新对话。')
- print('文件检查不代表已经授权。未修改 config.toml、账户、PATH 或系统服务。')
-if __name__=='__main__':
- try:main(sys.argv[1] if len(sys.argv)==2 else '')
- except Exception as e:
-  print('未完成：',type(e).__name__,str(e)[:400],file=sys.stderr)
-  sys.exit(1)
+    import msvcrt
+    need(action in ("install", "check", "upgrade", "uninstall", "rollback"), "Unknown action")
+    h = home()
+    print("CODEX_HOME", h)
+    lock = safe(h / "pstack-evolution/setup.lock")
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    with lock.open("a+b") as stream:
+        stream.seek(0)
+        msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+        state = parse(read(h / "pstack-evolution/setup-state.json") or b"{}")
+        need(not state.get("pending"), "Run pstack-evolution Rollback.cmd first")
+        manage(h, action)
+    print("Restart Codex and verify trust in /hooks.")
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1])
+    except Exception as exc:
+        print("Setup stopped:", type(exc).__name__, str(exc)[:400], file=sys.stderr)
+        sys.exit(1)

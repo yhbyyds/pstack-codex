@@ -66,7 +66,7 @@ try{
  }
  const roots=[path.join(home,'skills'),path.join(os.homedir(),'.agents','skills'),path.resolve('.agents','skills')];
  const seen=domains.filter(x=>roots.some(d=>[d,path.join(d,'.system')].some(r=>fs.existsSync(path.join(r,x.name,'SKILL.md'))))).map(x=>x.name);
- print({version:'1.0.1',node:process.version,platform:process.platform,tools,playbooks:routes.length,localSpecialists:seen,profile:current(),note:'PATH and folder discovery only; use the live catalog for plugins and entitlements.'});break;
+ print({version:'1.1.0',node:process.version,platform:process.platform,tools,playbooks:routes.length,localSpecialists:seen,profile:current(),note:'PATH and folder discovery only; use the live catalog for plugins and entitlements.'});break;
  }
  case 'list':print(routes.map(({name,title})=>({name,title})));break;
  case 'audit':await import('./audit.mjs');break;
